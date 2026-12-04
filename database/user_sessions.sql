@@ -1,6 +1,3 @@
--- Таблица JWT-сессий.
--- При ddl-auto=update таблица создаётся автоматически.
--- Структура таблицы и её ограничения.
 CREATE TABLE IF NOT EXISTS user_sessions (
     id UUID PRIMARY KEY,
     username VARCHAR(50) NOT NULL,
