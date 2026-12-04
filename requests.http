@@ -1,0 +1,309 @@
+@baseUrl = https://localhost:8443
+@user = student4
+@other = friend4
+
+### Без входа (401)
+GET {{baseUrl}}/api/animals
+
+### Получение CSRF-токена (200)
+GET {{baseUrl}}/api/auth/csrf
+
+> {% client.global.set("csrf", response.body.token); %}
+
+### Слабый пароль (400)
+POST {{baseUrl}}/api/auth/register
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"name": "Александр", "username": "{{user}}", "password": "123"}
+
+### Регистрация обычного пользователя (201)
+POST {{baseUrl}}/api/auth/register
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"name": "Александр", "username": "{{user}}", "password": "{{testPassword}}"}
+
+> {% client.global.set("userId", response.body.id); %}
+
+### Регистрация с существующим логином (409)
+POST {{baseUrl}}/api/auth/register
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"name": "Александр", "username": "{{user}}", "password": "{{testPassword}}"}
+
+### Неверный пароль (401)
+GET {{baseUrl}}/api/auth/me
+Authorization: Basic {{user}} WrongPass1!
+
+### Проверка входа (200)
+GET {{baseUrl}}/api/auth/me
+Authorization: Basic {{user}} {{testPassword}}
+
+### Создание второго пользователя администратором (201)
+POST {{baseUrl}}/api/users
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"name": "Никита", "username": "{{other}}", "password": "{{testPassword}}", "role": "USER"}
+
+> {% client.global.set("otherId", response.body.id); %}
+
+### Список пользователей (200)
+GET {{baseUrl}}/api/users
+Authorization: Basic admin {{adminPassword}}
+
+### Свой профиль (200)
+GET {{baseUrl}}/api/users/{{userId}}
+Authorization: Basic {{user}} {{testPassword}}
+
+### Изменение своего имени (200)
+PATCH {{baseUrl}}/api/users/{{userId}}
+Authorization: Basic {{user}} {{testPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"name": "Александр Антипов"}
+
+### Запрет смены собственной роли на ADMIN (403)
+PATCH {{baseUrl}}/api/users/{{userId}}
+Authorization: Basic {{user}} {{testPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"role": "ADMIN"}
+
+### Блокировка пользователя (200)
+PATCH {{baseUrl}}/api/users/{{userId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"enabled": false}
+
+### Заблокированный пользователь не входит (401)
+GET {{baseUrl}}/api/auth/me
+Authorization: Basic {{user}} {{testPassword}}
+
+### Разблокировка пользователя (200)
+PATCH {{baseUrl}}/api/users/{{userId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"enabled": true}
+
+### Запрет создания вольера для USER (403)
+POST {{baseUrl}}/api/enclosures
+Authorization: Basic {{user}} {{testPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"allowedSpecies": ["кошка"], "capacity": 2}
+
+### Создание вольера (201)
+POST {{baseUrl}}/api/enclosures
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"allowedSpecies": ["кошка"], "capacity": 2}
+
+> {% client.global.set("enclosureId", response.body.id); %}
+
+### Все вольеры (200)
+GET {{baseUrl}}/api/enclosures
+Authorization: Basic {{user}} {{testPassword}}
+
+### Вольер по id (200)
+GET {{baseUrl}}/api/enclosures/{{enclosureId}}
+Authorization: Basic {{user}} {{testPassword}}
+
+### Изменение вместимости (200)
+PATCH {{baseUrl}}/api/enclosures/{{enclosureId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"capacity": 3}
+
+### Нет CSRF-токена (403)
+POST {{baseUrl}}/api/animals
+Authorization: Basic admin {{adminPassword}}
+Content-Type: application/json
+
+{"name": "Барсик", "species": "кошка", "age": 2, "enclosureId": {{enclosureId}}}
+
+### Неверный CSRF-токен (403)
+POST {{baseUrl}}/api/animals
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: wrong-token
+Content-Type: application/json
+
+{"name": "Барсик", "species": "кошка", "age": 2, "enclosureId": {{enclosureId}}}
+
+### Создание животного (201)
+POST {{baseUrl}}/api/animals
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"name": "Барсик", "species": "кошка", "age": 2, "enclosureId": {{enclosureId}}}
+
+> {% client.global.set("animalId", response.body.id); %}
+
+### Неподходящий вид для вольера (400)
+POST {{baseUrl}}/api/animals
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"name": "Шарик", "species": "собака", "age": 3, "enclosureId": {{enclosureId}}}
+
+### Все животные (200)
+GET {{baseUrl}}/api/animals
+Authorization: Basic {{user}} {{testPassword}}
+
+### Животное по id (200)
+GET {{baseUrl}}/api/animals/{{animalId}}
+Authorization: Basic {{user}} {{testPassword}}
+
+### Изменение возраста (200)
+PATCH {{baseUrl}}/api/animals/{{animalId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"age": 3}
+
+### Подача своей заявки (201)
+POST {{baseUrl}}/api/adoption-applications
+Authorization: Basic {{user}} {{testPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"animalId": {{animalId}}}
+
+> {% client.global.set("applicationId", response.body.id); %}
+
+### Заявка второго пользователя (201)
+POST {{baseUrl}}/api/adoption-applications
+Authorization: Basic {{other}} {{testPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"animalId": {{animalId}}}
+
+> {% client.global.set("otherApplicationId", response.body.id); %}
+
+### Список только своих заявок (200)
+GET {{baseUrl}}/api/adoption-applications
+Authorization: Basic {{user}} {{testPassword}}
+
+### Своя заявка по id (200)
+GET {{baseUrl}}/api/adoption-applications/{{applicationId}}
+Authorization: Basic {{user}} {{testPassword}}
+
+### Чужая заявка недоступна (403)
+GET {{baseUrl}}/api/adoption-applications/{{applicationId}}
+Authorization: Basic {{other}} {{testPassword}}
+
+### Запрет самостоятельного одобрения заявки (403)
+PATCH {{baseUrl}}/api/adoption-applications/{{applicationId}}
+Authorization: Basic {{user}} {{testPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"status": "APPROVED"}
+
+### Акт по ожидающей заявке (409)
+POST {{baseUrl}}/api/animal-handover-records
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"applicationId": {{applicationId}}}
+
+### Администратор одобряет заявку (200)
+PATCH {{baseUrl}}/api/adoption-applications/{{applicationId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"status": "APPROVED"}
+
+### Создание акта (201)
+POST {{baseUrl}}/api/animal-handover-records
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"applicationId": {{applicationId}}}
+
+> {% client.global.set("recordId", response.body.id); %}
+
+### Свои акты (200)
+GET {{baseUrl}}/api/animal-handover-records
+Authorization: Basic {{user}} {{testPassword}}
+
+### Свой акт по id (200)
+GET {{baseUrl}}/api/animal-handover-records/{{recordId}}
+Authorization: Basic {{user}} {{testPassword}}
+
+### Чужой акт недоступен (403)
+GET {{baseUrl}}/api/animal-handover-records/{{recordId}}
+Authorization: Basic {{other}} {{testPassword}}
+
+### Отмена акта (200)
+PATCH {{baseUrl}}/api/animal-handover-records/{{recordId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"status": "CANCELLED"}
+
+### Удаление акта (204)
+DELETE {{baseUrl}}/api/animal-handover-records/{{recordId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+
+### Удаление заявки (204)
+DELETE {{baseUrl}}/api/adoption-applications/{{applicationId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+
+### Удаление второй заявки (204)
+DELETE {{baseUrl}}/api/adoption-applications/{{otherApplicationId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+
+### Удаление вольера (204)
+DELETE {{baseUrl}}/api/enclosures/{{enclosureId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+
+### Животное осталось без вольера (200)
+GET {{baseUrl}}/api/animals/{{animalId}}
+Authorization: Basic {{user}} {{testPassword}}
+
+### Удаление животного (204)
+DELETE {{baseUrl}}/api/animals/{{animalId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+
+### Удалённое животное не найдено (404)
+GET {{baseUrl}}/api/animals/{{animalId}}
+Authorization: Basic admin {{adminPassword}}
+
+### Удаление второго пользователя (204)
+DELETE {{baseUrl}}/api/users/{{otherId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+
+### Удаление первого пользователя (204)
+DELETE {{baseUrl}}/api/users/{{userId}}
+Authorization: Basic admin {{adminPassword}}
+X-CSRF-TOKEN: {{csrf}}
+

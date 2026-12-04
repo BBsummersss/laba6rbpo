@@ -1,0 +1,7 @@
+/target/
+/.idea/
+/tls-local/
+.env
+.env.*
+!.env.example
+*.log

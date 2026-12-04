@@ -1,0 +1,123 @@
+@baseUrl = https://localhost:8443
+
+### Вход администратора. Получение access- и refresh-токенов (200)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"username":"admin","password":"{{adminPassword}}","deviceId":"pc-main"}
+
+> {%
+  client.global.set("access", response.body.accessToken);
+  client.global.set("refresh", response.body.refreshToken);
+  client.global.set("oldRefresh", response.body.refreshToken);
+%}
+
+### Получение списка животных с access-токеном (200)
+GET {{baseUrl}}/api/animals
+Authorization: Bearer {{access}}
+
+### Запрос с refresh-токеном вместо access (401)
+GET {{baseUrl}}/api/animals
+Authorization: Bearer {{refresh}}
+
+### Обновление пары токенов по refresh-токену (200)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{"refreshToken":"{{refresh}}"}
+
+> {%
+  client.global.set("access", response.body.accessToken);
+  client.global.set("refresh", response.body.refreshToken);
+%}
+
+### Получение списка животных с новым access-токеном (200)
+GET {{baseUrl}}/api/animals
+Authorization: Bearer {{access}}
+
+### Повторное использование старого refresh-токена (401)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{"refreshToken":"{{oldRefresh}}"}
+
+### Проверка доступа после отказа в обновлении (200)
+GET {{baseUrl}}/api/animals
+Authorization: Bearer {{access}}
+
+### Обновление токенов с действующим refresh-токеном (200)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{"refreshToken":"{{refresh}}"}
+
+> {%
+  client.global.set("access", response.body.accessToken);
+  client.global.set("refresh", response.body.refreshToken);
+%}
+
+### Вход с неправильным паролем (401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"username":"admin","password":"WrongPass1!"}
+
+### Вход без пароля (400)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"username":"admin"}
+
+### Попытка обновить пару с помощью access-токена (401)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{"refreshToken":"{{access}}"}
+
+### Регистрация нового пользователя с выдачей токенов (201)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"name":"Пользователь JWT","email":"jwt5@example.test","username":"jwtstudent5","password":"{{testPassword}}","deviceId":"notebook"}
+
+> {%
+  client.global.set("newUserAccess", response.body.accessToken);
+  client.global.set("newUserRefresh", response.body.refreshToken);
+%}
+
+### Регистрация с уже существующим логином (409)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"name":"Пользователь JWT","email":"jwt5@example.test","username":"jwtstudent5","password":"{{testPassword}}"}
+
+### Регистрация со слишком коротким паролем (400)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{"name":"Новый","username":"jwtweak5","password":"123"}
+
+### Получение списка животных под обычным пользователем (200)
+GET {{baseUrl}}/api/animals
+Authorization: Bearer {{newUserAccess}}
+
+### Получение CSRF-токена для запросов на изменение данных (200)
+GET {{baseUrl}}/api/auth/csrf
+
+> {% client.global.set("csrf", response.body.token); %}
+
+### Создание вольера без прав администратора (403)
+POST {{baseUrl}}/api/enclosures
+Authorization: Bearer {{newUserAccess}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"allowedSpecies":["кошка"],"capacity":2}
+
+### Создание вольера администратором (201)
+POST {{baseUrl}}/api/enclosures
+Authorization: Bearer {{access}}
+X-CSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{"allowedSpecies":["кошка"],"capacity":2}
